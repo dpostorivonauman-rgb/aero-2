@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cuestionario Aeronáutico</title>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; background: #f4f6f9; color: #1e293b; max-width: 800px; margin: 0 auto; padding: 20px; }
+        .card { background: white; padding: 24px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 20px; }
+        .tema { font-size: 0.85rem; color: #64748b; font-weight: 600; text-transform: uppercase; margin-bottom: 8px; }
+        .enunciado { font-size: 1.15rem; font-weight: 600; margin-bottom: 16px; }
+        .opcion { display: block; padding: 12px; margin: 8px 0; border: 1px solid #cbd5e1; border-radius: 8px; cursor: pointer; transition: 0.2s; }
+        .opcion:hover { background: #f8fafc; }
+        .opcion input { margin-right: 10px; }
+        button { background: #2563eb; color: white; border: none; padding: 10px 20px; border-radius: 8px; font-size: 1rem; cursor: pointer; margin-top: 10px; }
+        button:hover { background: #1d4ed8; }
+        .explicacion { margin-top: 16px; padding: 14px; border-radius: 8px; display: none; }
+        .correcta { background: #dcfce7; border: 1px solid #86efac; color: #166534; }
+        .incorrecta { background: #fee2e2; border: 1px solid #fca5a5; color: #991b1b; }
+        select { padding: 8px; border-radius: 6px; border: 1px solid #cbd5e1; width: 100%; max-width: 400px; margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+    <h1 id="titulo">Cargando cuestionario...</h1>
+    <select id="filtro-tema"><option value="todos">Todas las unidades</option></select>
+    <div id="contenedor"></div>
+
+    <script>
+        let todasLasPreguntas = [];
+
+        fetch('preguntas.json')
+            .then(res => res.json())
+            .then(data => {
+                document.getElementById('titulo').textContent = data.titulo;
+                todasLasPreguntas = data.preguntas;
+                
+                const temas = [...new Set(todasLasPreguntas.map(p => p.tema))];
+                const select = document.getElementById('filtro-tema');
+                temas.forEach(t => {
+                    const opt = document.createElement('option');
+                    opt.value = t;
+                    opt.textContent = t;
+                    select.appendChild(opt);
+                });
+
+                select.addEventListener('change', (e) => renderizar(e.target.value));
+                renderizar('todos');
+            });
+
+        function renderizar(temaFiltro) {
+            const contenedor = document.getElementById('contenedor');
+            contenedor.innerHTML = '';
+            const filtradas = temaFiltro === 'todos' ? todasLasPreguntas : todasLasPreguntas.filter(p => p.tema === temaFiltro);
+
+            filtradas.forEach((p, idx) => {
+                const card = document.createElement('div');
+                card.className = 'card';
+                const tipoInput = p.multiple ? 'checkbox' : 'radio';
+                
+                let opcionesHTML = p.opciones.map((op, i) => `
+                    <label class="opcion">
+                        <input type="${tipoInput}" name="preg_${idx}" value="${op.replace(/"/g, '&quot;')}">
+                        ${op}
+                    </label>
+                `).join('');
+
+                card.innerHTML = `
+                    <div class="tema">${p.tema} ${p.multiple ? '(Múltiple opción)' : ''}</div>
+                    <div class="enunciado">${idx + 1}. ${p.enunciado}</div>
+                    <div>${opcionesHTML}</div>
+                    <button onclick="verificar(${idx}, this)">Comprobar respuesta</button>
+                    <div class="explicacion" id="exp_${idx}"></div>
+                `;
+                card.dataset.correctas = JSON.stringify(p.correctas);
+                card.dataset.explicacion = p.explicacion;
+                contenedor.appendChild(card);
+            });
+        }
+
+        function verificar(idx, btn) {
+            const card = btn.parentElement;
+            const correctas = JSON.parse(card.dataset.correctas);
+            const seleccionadas = [...card.querySelectorAll('input:checked')].map(el => el.value);
+            const expDiv = document.getElementById(`exp_${idx}`);
+
+            const esCorrecta = seleccionadas.length === correctas.length && seleccionadas.every(val => correctas.includes(val));
+
+            expDiv.style.display = 'block';
+            expDiv.className = 'explicacion ' + (esCorrecta ? 'correcta' : 'incorrecta');
+            expDiv.innerHTML = `<strong>${esCorrecta ? '¡Correcto!' : 'Incorrecto.'}</strong><br>
+                                Respuesta(s) correcta(s): <b>${correctas.join(' | ')}</b><br><br>
+                                ${card.dataset.explicacion}`;
+        }
+    </script>
+</body>
+</html>
